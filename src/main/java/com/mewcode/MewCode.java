@@ -7,7 +7,6 @@
 package com.mewcode;
 
 import com.mewcode.config.AppConfig;
-import com.mewcode.config.ConfigLoader;
 import com.mewcode.tui.MewCodeModel;
 
 import com.williamcallahan.tui4j.compat.bubbletea.Program;
@@ -17,29 +16,18 @@ import sun.misc.Signal;
 
 public class MewCode {
 
+    public static final String NAME = "Slate Relay";
+    public static final String COMMAND = "slate-relay";
+    public static final String VERSION = "0.2.0";
+
     public static void main(String[] args) {
-        // Resolve config path: first CLI arg, then env var, then default
-        String configPath = null;
-        if (args.length > 0) {
-            configPath = args[0];
-        } else {
-            String envPath = System.getenv("MEWCODE_CONFIG");
-            if (envPath != null && !envPath.isBlank()) {
-                configPath = envPath;
-            }
-        }
+        int status = Cli.run(args, System.out, System.err);
+        if (status != 0) System.exit(status);
+    }
 
-        AppConfig config;
-        try {
-            config = ConfigLoader.load(configPath);
-        } catch (ConfigLoader.ConfigException e) {
-            System.err.println("Configuration error: " + e.getMessage());
-            System.exit(1);
-            return;
-        }
-
+    static void runInteractive(AppConfig config, com.mewcode.config.ProviderConfig selected) {
         var model = new MewCodeModel(
-                config.getProviders(),
+                selected == null ? config.getProviders() : List.of(selected),
                 config.getMcpServers() != null ? config.getMcpServers() : List.of(),
                 config.getHooks() != null ? config.getHooks() : List.of(),
                 com.mewcode.permission.PermissionMode.fromConfig(config.getPermissionMode())

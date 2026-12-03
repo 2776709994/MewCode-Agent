@@ -45,7 +45,7 @@ public class ConversationManager {
         if (ltmInjected) return;
         var sections = new ArrayList<String>();
         if (instructions != null && !instructions.isEmpty()) {
-            sections.add("# mewcodeMd\nCodebase and user instructions are shown below. Be sure to adhere to these instructions. IMPORTANT: These instructions OVERRIDE any default behavior and you MUST follow them exactly as written.\n\n" + instructions);
+            sections.add("# Project instructions\nCodebase and user instructions are shown below. Be sure to adhere to these instructions. IMPORTANT: These instructions OVERRIDE any default behavior and you MUST follow them exactly as written.\n\n" + instructions);
         }
         if (memories != null && !memories.isEmpty()) {
             sections.add("# autoMemory\n" + memories);

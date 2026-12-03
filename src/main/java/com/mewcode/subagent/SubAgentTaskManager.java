@@ -79,7 +79,7 @@ public class SubAgentTaskManager {
         }
     }
 
-    public synchronized void cancelTask(String id) {
+    public synchronized boolean cancelTask(String id) {
         TaskEntry t = tasks.get(id);
         if (t != null && t.status == TaskStatus.RUNNING) {
             t.status = TaskStatus.CANCELLED;
@@ -87,7 +87,9 @@ public class SubAgentTaskManager {
                 t.thread.interrupt();
             }
             notifications.add(new TaskNotification(id, t.name, TaskStatus.CANCELLED, ""));
+            return true;
         }
+        return false;
     }
 
     public synchronized void cancelAll() {

@@ -1,8 +1,3 @@
-# MewCode 项目
+# 项目说明
 
-## 技术栈
-- Go
-
-## 代码规范
-- commit message 用英文
-- 变量命名用 snake_case
+Slate Relay 的项目约定见 [SLATE_RELAY.md](SLATE_RELAY.md)。

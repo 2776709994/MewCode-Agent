@@ -5,8 +5,11 @@
 
 package com.mewcode.prompt;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import com.mewcode.ProcessExecution;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,51 +63,32 @@ public class PromptBuilder {
 
     /** Detect the current runtime environment. */
     public static EnvironmentContext detectEnvironment(String model) {
-        String workDir = System.getProperty("user.dir");
-        String osName = System.getProperty("os.name", "unknown").toLowerCase();
+        return detectEnvironment(model, Path.of(System.getProperty("user.dir")));
+    }
+
+    public static EnvironmentContext detectEnvironment(String model, Path root) {
+        String workDir = root.toAbsolutePath().normalize().toString();
+        String osName = System.getProperty("os.name", "unknown").toLowerCase(java.util.Locale.ROOT);
         String arch = System.getProperty("os.arch", "unknown");
         String shell = System.getenv("SHELL");
-        if (shell == null || shell.isEmpty()) {
-            shell = "bash";
-        }
+        if (shell == null || shell.isEmpty()) shell = "bash";
+        boolean isGitRepo = "true".equals(git(workDir, "--is-inside-work-tree"));
+        String gitBranch = isGitRepo ? git(workDir, "--abbrev-ref", "HEAD") : "";
+        return new EnvironmentContext(workDir, osName, arch, shell, isGitRepo, gitBranch, model, LocalDate.now().toString());
+    }
 
-        boolean isGitRepo = false;
-        String gitBranch = "";
-
+    private static String git(String root, String... args) {
+        var command = new ArrayList<>(List.of("git", "-C", root, "rev-parse"));
+        command.addAll(List.of(args));
         try {
-            Process p = new ProcessBuilder("git", "-C", workDir, "rev-parse", "--is-inside-work-tree")
-                    .redirectErrorStream(true)
-                    .start();
-            try (var reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                String line = reader.readLine();
-                if ("true".equals(line != null ? line.strip() : "")) {
-                    isGitRepo = true;
-                }
-            }
-            p.waitFor();
-        } catch (Exception ignored) {
-            // not a git repo or git not available
+            var result = ProcessExecution.capture(new ProcessBuilder(command), Duration.ofSeconds(3));
+            return result.exitCode() == 0 ? result.output().strip() : "";
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "";
+        } catch (IOException e) {
+            return "";
         }
-
-        if (isGitRepo) {
-            try {
-                Process p = new ProcessBuilder("git", "-C", workDir, "rev-parse", "--abbrev-ref", "HEAD")
-                        .redirectErrorStream(true)
-                        .start();
-                try (var reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                    String line = reader.readLine();
-                    if (line != null) {
-                        gitBranch = line.strip();
-                    }
-                }
-                p.waitFor();
-            } catch (Exception ignored) {
-                // branch detection failed
-            }
-        }
-
-        String date = LocalDate.now().toString();
-        return new EnvironmentContext(workDir, osName, arch, shell, isGitRepo, gitBranch, model, date);
     }
 
     /** Build a complete system prompt from the environment and options. */

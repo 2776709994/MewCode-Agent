@@ -5,6 +5,7 @@
 
 package com.mewcode.tui;
 
+import com.mewcode.MewCode;
 import com.mewcode.agent.Agent;
 import com.mewcode.agent.AgentEvent;
 import com.mewcode.command.CommandRegistry;
@@ -64,7 +65,6 @@ import java.util.concurrent.TimeUnit;
  */
 public class MewCodeModel implements Model {
 
-    private static final String VERSION = "MewCode v0.1.0";
 
     private static final Duration POLL_INTERVAL = Duration.ofMillis(50);
 
@@ -195,6 +195,7 @@ public class MewCodeModel implements Model {
     // ── Layout ──────────────────────────────────────────────────────────
     private int width;
     private int height;
+    private final TerminalPortrait startupPortrait = TerminalPortrait.load();
 
     // ── Token counters ──────────────────────────────────────────────────
     private int totalInput;
@@ -307,8 +308,8 @@ public class MewCodeModel implements Model {
 
         // ── Window resize ───────────────────────────────────────────────
         if (msg instanceof WindowSizeMessage wsm) {
-            this.width = wsm.width();
-            this.height = wsm.height();
+            if (wsm.width() > 0) this.width = wsm.width();
+            if (wsm.height() > 0) this.height = wsm.height();
             return UpdateResult.from(this);
         }
 
@@ -660,11 +661,46 @@ public class MewCodeModel implements Model {
     }
 
     private String renderBanner() {
-        String modelName = selectedProvider != null ? selectedProvider.getModel() : "";
-        String workDir = System.getProperty("user.dir");
-        return Styles.banner.render(" /\\_/\\    ") + Styles.bannerDim.render(VERSION) + "\n" +
-               Styles.banner.render("( o.o )   ") + Styles.bannerDim.render(modelName) + "\n" +
-               Styles.banner.render(" > ^ <    ") + Styles.bannerDim.render(workDir);
+        String provider = selectedProvider == null ? "Select a provider"
+                : selectedProvider.getName() + " / " + selectedProvider.getModel();
+        String workDir = agent == null ? System.getProperty("user.dir") : agent.effectiveWorkDir().toString();
+        String title = Styles.banner.render(MewCode.NAME) + "  " + Styles.bannerDim.render("v" + MewCode.VERSION);
+        int surroundingRows = state == AppState.PROVIDER_SELECT ? providers.size() + 7 : 6;
+        var portrait = startupPortrait.fit(width - 30, height - surroundingRows);
+        int textWidth = width - portrait.width() - 4;
+        var rows = System.getenv("NO_COLOR") == null ? portrait.color() : portrait.monochrome();
+
+        if (width < 62 || rows.size() < 6 || state == AppState.RESUME) {
+            return "  " + title + "\n  " + Styles.bannerDim.render(fitBannerText(provider, width - 3));
+        }
+        var header = new StringBuilder();
+        for (int i = 0; i < rows.size(); i++) {
+            if (i > 0) header.append('\n');
+            header.append(' ').append(rows.get(i)).append("   ");
+            switch (i) {
+                case 2 -> header.append(title);
+                case 4 -> header.append(Styles.normalItem.render(fitBannerText(provider, textWidth)));
+                case 5 -> header.append(Styles.bannerDim.render(fitBannerText(workDir, textWidth)));
+                default -> {}
+            }
+        }
+        return header.toString();
+    }
+
+    private static String fitBannerText(String text, int columns) {
+        String clean = text.replaceAll("\\p{Cntrl}", "");
+        if (columns <= 0) return "";
+        int used = 0;
+        var result = new StringBuilder();
+        for (int offset = 0; offset < clean.length();) {
+            int cp = clean.codePointAt(offset);
+            int cells = cp < 0x1100 ? 1 : 2;
+            if (used + cells > columns - 1) return result + "…";
+            result.appendCodePoint(cp);
+            used += cells;
+            offset += Character.charCount(cp);
+        }
+        return result.toString();
     }
 
     private String viewProviderSelect() {
@@ -730,12 +766,15 @@ public class MewCodeModel implements Model {
             return UpdateResult.from(this);
         }
 
-        // escape during streaming: move agent to background
-        if (key.equals("escape") && streaming) {
-            chatMessages.add(new ChatMessage("system",
-                    "Agent moved to background. You will be notified when it completes."));
-            streaming = false;
-            agentQueue = null;
+        if (streaming && key.equals("escape")) {
+            interruptResponse();
+            return UpdateResult.from(this);
+        }
+        if (streaming && key.equals("enter")) {
+            if (!inputBuffer.isEmpty() && !interruptRequested) {
+                interruptResponse();
+                chatMessages.add(new ChatMessage("system", "Stopping the current turn. Your draft is ready to send."));
+            }
             return UpdateResult.from(this);
         }
 
@@ -773,6 +812,7 @@ public class MewCodeModel implements Model {
                     yield UpdateResult.from(this);
                 }
                 case "enter", "tab" -> {
+                    if (streaming) yield UpdateResult.from(this);
                     if (!slashMatches.isEmpty()) {
                         var cmd = slashMatches.get(slashCursor);
                         inputBuffer.setLength(0);
@@ -839,9 +879,6 @@ public class MewCodeModel implements Model {
         // Enter sends a message or slash command
         if (key.equals("enter")) {
             if (inputBuffer.isEmpty()) return UpdateResult.from(this);
-            if (streaming) {
-                interruptResponse();
-            }
             String text = inputBuffer.toString().trim();
             if (text.startsWith("/")) {
                 String[] parts = text.substring(1).split("\\s+", 2);
@@ -1002,16 +1039,14 @@ public class MewCodeModel implements Model {
             }
             case LOCAL_UI -> {
                 switch (cmd.name()) {
-                    case "clear" -> {
-                        chatMessages.clear();
-                        conversation = new ConversationManager();
-                        sessionId = SessionManager.newId();
-                        if (agent != null) {
-                            agent.setSessionId(sessionId);
-                            bindFileHistory(System.getProperty("user.dir"), sessionId);
-                        }
-                        mcpInstructionsOk = false;
-                    }
+                    case "clear" -> startFreshSession();
+                    case "session" -> manageSession(args);
+                    case "permission" -> managePermission(args);
+                    case "tasks" -> manageTasks(args);
+                    case "model" -> chatMessages.add(new ChatMessage("system", selectedProvider == null
+                            ? "No provider selected."
+                            : "%s / %s (%s)".formatted(selectedProvider.getName(), selectedProvider.getModel(),
+                                    selectedProvider.getProtocol())));
                     case "compact" -> {
                         if (agent != null) {
                             try {
@@ -1107,6 +1142,88 @@ public class MewCodeModel implements Model {
         };
     }
 
+    private void startFreshSession() {
+        chatMessages.clear();
+        conversation = new ConversationManager();
+        sessionId = SessionManager.newId();
+        totalInput = 0;
+        totalOutput = 0;
+        if (agent != null) {
+            agent.setSessionId(sessionId);
+            bindFileHistory(System.getProperty("user.dir"), sessionId);
+        }
+        mcpInstructionsOk = false;
+    }
+
+    private void manageSession(String args) {
+        String action = args.strip().toLowerCase(java.util.Locale.ROOT);
+        switch (action) {
+            case "", "info" -> chatMessages.add(new ChatMessage("system", "Session " + sessionId
+                    + " · " + conversation.size() + " context messages"));
+            case "list" -> {
+                var sessions = SessionManager.listSessions(System.getProperty("user.dir"));
+                if (sessions.isEmpty()) {
+                    chatMessages.add(new ChatMessage("system", "No saved sessions."));
+                } else {
+                    var overview = new StringBuilder("Recent sessions\n");
+                    for (var session : sessions.stream().limit(15).toList()) {
+                        overview.append("  ").append(session.id()).append(" · ")
+                                .append(session.messageCount()).append(" records · ")
+                                .append(SessionManager.formatRelativeTime(session.modTime())).append('\n');
+                    }
+                    overview.append("Use /resume to open a session.");
+                    chatMessages.add(new ChatMessage("system", overview.toString()));
+                }
+            }
+            case "new" -> startFreshSession();
+            default -> chatMessages.add(new ChatMessage("system", "Usage: /session [info|list|new]"));
+        }
+    }
+
+    private void managePermission(String args) {
+        if (permChecker == null) {
+            chatMessages.add(new ChatMessage("error", "Permission checker is unavailable."));
+            return;
+        }
+        String[] parts = args.strip().split("\\s+", 2);
+        if (parts[0].isEmpty() || "info".equalsIgnoreCase(parts[0])) {
+            chatMessages.add(new ChatMessage("system", "Permission mode: " + permChecker.getMode()));
+            return;
+        }
+        if (parts.length == 2 && "mode".equalsIgnoreCase(parts[0])) {
+            try {
+                PermissionMode mode = PermissionMode.fromConfig(parts[1]);
+                permChecker.setMode(mode);
+                chatMessages.add(new ChatMessage("system", "Permission mode: " + mode));
+                return;
+            } catch (IllegalArgumentException ignored) {
+                // Show accepted modes below.
+            }
+        }
+        chatMessages.add(new ChatMessage("system", "Usage: /permission [info|mode <default|accept_edits|plan|bypass>]"));
+    }
+
+    private void manageTasks(String args) {
+        if (subAgentTaskManager == null) {
+            chatMessages.add(new ChatMessage("system", "Background agents are unavailable."));
+            return;
+        }
+        String[] parts = args.strip().split("\\s+", 2);
+        if (parts[0].isEmpty() || "list".equalsIgnoreCase(parts[0])) {
+            var tasks = subAgentTaskManager.listTasks();
+            String listing = tasks.stream().map(t -> "  " + t.id() + " · " + t.status() + " · " + t.name())
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            chatMessages.add(new ChatMessage("system", listing.isEmpty()
+                    ? "No background tasks." : "Background tasks\n" + listing));
+        } else if (parts.length == 2 && "cancel".equalsIgnoreCase(parts[0])) {
+            boolean stopped = subAgentTaskManager.cancelTask(parts[1]);
+            chatMessages.add(new ChatMessage("system", stopped
+                    ? "Cancellation requested for " + parts[1] : "No running task with ID " + parts[1]));
+        } else {
+            chatMessages.add(new ChatMessage("system", "Usage: /tasks [list|cancel ID]"));
+        }
+    }
+
     private com.mewcode.command.CommandContext buildCommandContext(String args) {
         String workDir = System.getProperty("user.dir");
         String model = selectedProvider != null ? selectedProvider.getModel() : "unknown";
@@ -1133,7 +1250,9 @@ public class MewCodeModel implements Model {
         userScrolled = false;
         scrollOffset = 0;
 
-        if (userText.isEmpty()) {
+        if (userText.isEmpty()) return UpdateResult.from(this);
+        if (agent == null) {
+            chatMessages.add(new ChatMessage("error", "No agent configured."));
             return UpdateResult.from(this);
         }
 
@@ -1155,11 +1274,6 @@ public class MewCodeModel implements Model {
 
         // Start memory recall prefetch — runs in a virtual thread with 8s timeout.
         var prefetchFuture = prefetchRelevantMemories(userText);
-
-        if (agent == null) {
-            chatMessages.add(new ChatMessage("error", "No agent configured."));
-            return UpdateResult.from(this);
-        }
 
         streaming = true;
         streamBuf.setLength(0);

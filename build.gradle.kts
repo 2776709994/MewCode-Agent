@@ -4,6 +4,8 @@ plugins {
     id("com.gradleup.shadow") version "8.3.6"
 }
 
+version = "0.2.0"
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
@@ -12,6 +14,7 @@ java {
 
 application {
     mainClass = "com.mewcode.MewCode"
+    applicationName = "slate-relay"
 }
 
 repositories {
@@ -46,12 +49,16 @@ tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
 }
 
+tasks.processResources {
+    exclude("slate-relay/operator.sprite")
+}
+
 tasks.test {
     useJUnitPlatform()
 }
 
 tasks.shadowJar {
-    archiveBaseName = "mewcode"
+    archiveBaseName = "slate-relay"
     archiveClassifier = ""
     archiveVersion = ""
     mergeServiceFiles()
@@ -59,5 +66,11 @@ tasks.shadowJar {
 
 tasks.distZip { dependsOn(tasks.shadowJar) }
 tasks.distTar { dependsOn(tasks.shadowJar) }
-tasks.startScripts { dependsOn(tasks.shadowJar) }
-tasks.named("startShadowScripts") { dependsOn(tasks.jar) }
+tasks.startScripts {
+    outputDir = layout.buildDirectory.dir("launchers/slate-relay").get().asFile
+    dependsOn(tasks.shadowJar)
+}
+tasks.named<org.gradle.jvm.application.tasks.CreateStartScripts>("startShadowScripts") {
+    outputDir = layout.buildDirectory.dir("launchers/slate-relay-shadow").get().asFile
+    dependsOn(tasks.jar)
+}

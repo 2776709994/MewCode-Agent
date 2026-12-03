@@ -274,6 +274,7 @@ public class MemoryManager {
 
     public static String loadInstructions(String workDir) {
         List<Path> candidates = List.of(
+                Path.of(workDir, "SLATE_RELAY.md"),
                 Path.of(workDir, "MEWCODE.md"),
                 Path.of(workDir, ".mewcode", "INSTRUCTIONS.md")
         );

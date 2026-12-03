@@ -50,23 +50,23 @@ public final class TeammateRunner {
 
         // Run agent
         var agentQueue = member.agent.run(member.conv);
-        boolean completed = drainAgentEvents(agentQueue, progress);
+        TurnResult result = drainAgentEvents(agentQueue, progress);
 
         // Send idle notification
         if (!Thread.currentThread().isInterrupted()) team.sendMessage(member.getName(), LEAD_NAME,
-                createIdleNotification(member.getName(), completed ? "completed initial task" : "initial task failed"));
+                result.asNotification(member.getName()));
 
         // Subsequent turns: wait for mailbox messages
         while (!Thread.currentThread().isInterrupted()) {
-            var result = waitForNextPromptOrShutdown(team, member.getName());
-            if (result.shutdown || result.prompt == null) break;
+            var next = waitForNextPromptOrShutdown(team, member.getName());
+            if (next.shutdown || next.prompt == null) break;
 
-            member.conv.addUserMessage(result.prompt);
+            member.conv.addUserMessage(next.prompt);
             agentQueue = member.agent.run(member.conv);
-            completed = drainAgentEvents(agentQueue, progress);
+            result = drainAgentEvents(agentQueue, progress);
 
             if (!Thread.currentThread().isInterrupted()) team.sendMessage(member.getName(), LEAD_NAME,
-                    createIdleNotification(member.getName(), completed ? "completed follow-up" : "follow-up failed"));
+                    result.asNotification(member.getName()));
         }
 
         member.active = false;
@@ -173,7 +173,15 @@ public final class TeammateRunner {
         return new WaitResult(null, true);
     }
 
-    private static boolean drainAgentEvents(BlockingQueue<AgentEvent> source, TeammateProgress progress) {
+    private record TurnResult(boolean completed, String output) {
+        String asNotification(String name) {
+            String header = createIdleNotification(name, completed ? "completed task" : "task failed");
+            return output.isBlank() ? header : header + "\n" + output;
+        }
+    }
+
+    private static TurnResult drainAgentEvents(BlockingQueue<AgentEvent> source, TeammateProgress progress) {
+        var text = new StringBuilder();
         try {
             while (true) {
                 AgentEvent event;
@@ -182,20 +190,22 @@ public final class TeammateRunner {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     progress.setStatus("failed");
-                    return false;
+                    return new TurnResult(false, "Interrupted");
                 }
-                if (event == null) return false;
+                if (event == null) return new TurnResult(false, "No agent events arrived before the timeout");
 
                 // Record progress from agent events
-                if (event instanceof AgentEvent.ToolUseEvent tue) {
+                if (event instanceof AgentEvent.StreamText chunk) {
+                    if (text.length() < 6000) text.append(chunk.text(), 0, Math.min(chunk.text().length(), 6000 - text.length()));
+                } else if (event instanceof AgentEvent.ToolUseEvent tue && tue.args() != null) {
                     progress.recordToolUse(tue.toolName(), tue.args());
                 } else if (event instanceof AgentEvent.UsageEvent ue) {
                     progress.recordTokens(ue.inputTokens(), ue.outputTokens());
-                } else if (event instanceof AgentEvent.ErrorEvent) {
+                } else if (event instanceof AgentEvent.ErrorEvent error) {
                     progress.setStatus("failed");
-                    return false;
-                } else if (event instanceof AgentEvent.LoopComplete) {
-                    return true;
+                    return new TurnResult(false, error.message());
+                } else if (event instanceof AgentEvent.LoopComplete complete) {
+                    return new TurnResult(complete.totalTurns() > 0, text.toString());
                 }
             }
         } finally {

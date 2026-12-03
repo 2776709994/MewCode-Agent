@@ -145,7 +145,7 @@ public class McpManager {
         }
 
         return McpClient.sync(transport)
-                .clientInfo(new McpSchema.Implementation("mewcode", "0.1.0"))
+                .clientInfo(new McpSchema.Implementation(com.mewcode.MewCode.COMMAND, com.mewcode.MewCode.VERSION))
                 .requestTimeout(Duration.ofSeconds(60))
                 .build();
     }

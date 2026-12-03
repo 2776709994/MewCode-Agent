@@ -1,53 +1,54 @@
-# MewCode
+# Slate Relay
 
-MewCode 是一个 AI Coding Agent 的完整实现，帮助你理解 AI Agent 的核心原理与工程实践。
+Slate Relay 是一个 Java 21 终端编程助手。交互模式支持流式对话、工具调用、计划审批、会话恢复、MCP、Skill 和多 Agent 工作树。命令行模式支持单次任务、JSON 输出和 Provider 检查。
 
-## 环境要求
+## 构建与启动
 
-- Java 21+
-- Git。Windows 上的 Bash 工具优先使用 Git for Windows 自带的 Git Bash。
-- 项目自带 Gradle Wrapper。
+需要 Java 21 和 Git。Windows 上的 Shell 工具优先使用 Git for Windows 自带的 Git Bash。
 
-## 快速开始
+```powershell
+.\gradlew.bat build
+java -jar build/libs/slate-relay.jar
+```
 
-### 1. 配置
+在 Linux 或 macOS 上使用 `./gradlew build`。应用分发包的启动命令为 `slate-relay`。
 
-编辑 `.mewcode/config.yaml`，填入你的 LLM 提供商信息：
+## Provider 配置
+
+项目内可用 `.mewcode/config.local.yaml` 覆盖用户配置。`--config FILE` 或 `SLATE_RELAY_CONFIG` 可以指定其他配置文件。
 
 ```yaml
 providers:
-  - name: anthropic-official
-    protocol: anthropic                          # 可选 anthropic / openai / openai-compat
-    base_url: https://your-api-provider.com/api/anthropic
-    api_key: "your-api-key-here"
-    model: claude-sonnet-4-6
-    thinking: true                               # 是否开启 extended thinking
+  - name: WB
+    protocol: openai-compat
+    base_url: https://wb.thesamael.dpdns.org/v1
+    model: deepseek-v4.1-flash
+    api_key_env: WB_API_KEY
+    max_output_tokens: 8192
 
-mcp_servers:
-  - name: context7
-    command: npx
-    args: ["-y", "@upstash/context7-mcp"]
+permission_mode: default
 ```
 
-**说明：**
-- `protocol`：`anthropic` 对应 Anthropic Messages，`openai` 对应 OpenAI Responses，`openai-compat` 对应 Chat Completions。
-- `base_url`：你的 API 地址
-- `api_key`：你的 API Key
-- `model`：模型名称
-- `mcp_servers`：每项指定 `name`，通过 `command` 与可选 `args` 启动本地服务，或通过 `url` 连接 HTTP 服务。
-- `permission_mode`：默认 `default`，也可设置为 `accept_edits`、`plan` 或 `bypass`。
+也可以改用 `api_key_file: ~/.mewcode/credentials/wb.key`，文件中存放一行密钥。两种方式选其一。`anthropic`、`openai` 和 `openai-compat` 分别对应 Messages、Responses 和 Chat Completions。
 
-### 2. 构建 & 运行
+MCP 服务配置在 `mcp_servers` 中。指定 `name` 后，可用 `command` 和可选的 `args` 启动本地服务，或用 `url` 连接 HTTP 服务。
 
-```bash
-./gradlew shadowJar
-java -jar build/libs/mewcode.jar
+## 使用
+
+```powershell
+java -jar build/libs/slate-relay.jar doctor --provider WB --probe
+java -jar build/libs/slate-relay.jar exec --provider WB --json -- "概括当前项目的入口和测试命令"
+java -jar build/libs/slate-relay.jar exec --resume SESSION_ID -- "接着检查配置模块"
 ```
 
-### 3. 运行测试
+`doctor` 默认只检查本地配置，`--probe` 会发送一条测试请求。`exec` 默认只读当前工作区，`--allow-edits` 启用文件编辑。用 `--timeout SECONDS` 指定任务运行时间上限。
 
-```bash
-./gradlew test
-```
+在交互模式中使用 `/help` 查看命令。`/model` 显示当前 Provider，`/session list` 查看会话，`/resume` 恢复会话，`/tasks` 查看或取消后台任务，`/plan` 进入计划模式。按 Esc 停止当前轮次。
 
-会话与压缩记录写入项目的 `.mewcode/sessions/`，格式为 JSONL。自动提取的用户和项目记忆分别写入对应的 `auto_memory.json`。Worktree 为 Agent 分配独立的 Git 工作目录。获批执行的 Shell 命令使用当前工作目录，并继承运行用户的系统权限。
+现有配置、Skill、会话和工作树数据继续使用 `.mewcode/` 目录。会话记录格式为 JSONL，长期记忆使用 `auto_memory.json`。获批的交互式 Shell 命令继承运行用户的系统权限。
+
+## 来源
+
+本项目在小林 coding 的 Java 课程示例基础上持续开发。
+
+启动页可以加载本地静态 PNG。将图片存为项目或用户目录下的 `.mewcode/startup-portrait.png`，可在同目录的 `startup-portrait.properties` 用 `crop=x,y,width,height` 指定显示区域。支持带透明通道的 PNG，启动图会随终端宽高选取显示精度。发布包使用文字启动页，图片从本地配置读取。

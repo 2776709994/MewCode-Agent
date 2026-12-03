@@ -20,7 +20,7 @@ public class CommandRegistry {
     private final List<Command> commands = new ArrayList<>();
     private final Map<String, Function<CommandContext, String>> handlers = new HashMap<>();
 
-    /** Creates a registry pre-populated with the default MewCode commands. */
+    /** Creates a registry pre-populated with the default CLI commands. */
     public CommandRegistry() {
         registerDefaults();
     }
@@ -181,7 +181,7 @@ public class CommandRegistry {
                         new String[]{"s"}, CommandType.LOCAL, false),
                 ctx -> {
                     var sb = new StringBuilder();
-                    sb.append("MewCode Status\n");
+                    sb.append(com.mewcode.MewCode.NAME).append(" Status\n");
                     sb.append("──────────────\n");
                     sb.append("  Mode:      ").append(ctx.permissionMode().get()).append("\n");
                     int[] tokens = ctx.tokenCount().get();
@@ -223,37 +223,14 @@ public class CommandRegistry {
                 null
         );
 
-        // /session (LOCAL)
-        register(
-                new Command("session", "Session management",
-                        new String[]{}, CommandType.LOCAL, false),
-                ctx -> {
-                    String args = ctx.args();
-                    String sub = (args == null || args.isBlank()) ? "info" : args.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-                    return switch (sub) {
-                        case "info" -> ctx.sessionInfo().get();
-                        case "list" -> ctx.sessionInfo().get();
-
-                        default -> "Usage: /session [list|info]";
-                    };
-                }
-        );
-
-        // /permission (LOCAL, alias: perm)
-        register(
-                new Command("permission", "Permission management",
-                        new String[]{"perm"}, CommandType.LOCAL, false),
-                ctx -> {
-                    String args = ctx.args();
-                    String sub = (args == null || args.isBlank()) ? "info" : args.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-                    return switch (sub) {
-                        case "info" -> "Current permission mode: " + ctx.permissionMode().get();
-                        case "mode" -> "Usage: /permission mode <default|acceptEdits|plan|bypassPermissions>";
-
-                        default -> "Usage: /permission [info|mode <mode>|rules]";
-                    };
-                }
-        );
+        register(new Command("session", "Show, list, or start a session",
+                new String[]{}, CommandType.LOCAL_UI, false), null);
+        register(new Command("permission", "Show or change the permission mode",
+                new String[]{"perm"}, CommandType.LOCAL_UI, false), null);
+        register(new Command("tasks", "List or cancel background agents",
+                new String[]{}, CommandType.LOCAL_UI, false), null);
+        register(new Command("model", "Show the active provider and model",
+                new String[]{}, CommandType.LOCAL_UI, false), null);
 
         // /resume (LOCAL_UI, alias: r)
         register(

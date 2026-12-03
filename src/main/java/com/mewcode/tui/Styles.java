@@ -10,14 +10,14 @@ import com.williamcallahan.tui4j.compat.bubbletea.lipgloss.color.ANSI256Color;
 
 /**
  * Terminal styles using TUI4J's lipgloss port.
- * Color palette matches the Go MewCode TUI.
+ * Slate and teal accents complement the startup portrait.
  */
 public final class Styles {
 
     private Styles() {}
 
     // ── Color constants (ANSI 256) ──────────────────────────────────────
-    private static final ANSI256Color BRAND_PURPLE = new ANSI256Color(99);
+    private static final ANSI256Color BRAND_TEAL   = new ANSI256Color(80);
 
     private static final ANSI256Color DIM_TEXT     = new ANSI256Color(242);
     private static final ANSI256Color MUTED_TEXT   = new ANSI256Color(245);
@@ -27,11 +27,11 @@ public final class Styles {
     private static final ANSI256Color RED_TEXT     = new ANSI256Color(203);
     private static final ANSI256Color YELLOW_TEXT  = new ANSI256Color(214);
     private static final ANSI256Color CYAN_TEXT    = new ANSI256Color(80);
-    private static final ANSI256Color SEPARATOR_COLOR = new ANSI256Color(236);
+    private static final ANSI256Color SEPARATOR_COLOR = new ANSI256Color(239);
 
     // ── Banner / chrome ─────────────────────────────────────────────────
     public static final Style banner = Style.newStyle()
-            .foreground(BRAND_PURPLE)
+            .foreground(BRAND_TEAL)
             .bold(true);
 
     public static final Style bannerDim = Style.newStyle()
@@ -47,7 +47,7 @@ public final class Styles {
 
     // ── AI output ───────────────────────────────────────────────────────
     public static final Style aiMarker = Style.newStyle()
-            .foreground(BRAND_PURPLE)
+            .foreground(BRAND_TEAL)
             .bold(true);
 
     public static final Style aiText = Style.newStyle()
@@ -108,7 +108,7 @@ public final class Styles {
 
     // ── Provider selection ──────────────────────────────────────────────
     public static final Style selectLabel = Style.newStyle()
-            .foreground(BRAND_PURPLE)
+            .foreground(BRAND_TEAL)
             .bold(true);
 
     public static final Style selectedItem = Style.newStyle()
@@ -125,7 +125,7 @@ public final class Styles {
 
     // ── Thinking indicator ─────────────────────────────────────────
     public static final Style thinking = Style.newStyle()
-            .foreground(BRAND_PURPLE);
+            .foreground(BRAND_TEAL);
 
     // ── Input placeholder ──────────────────────────────────────────
     private static final ANSI256Color PLACEHOLDER_COLOR = new ANSI256Color(240);

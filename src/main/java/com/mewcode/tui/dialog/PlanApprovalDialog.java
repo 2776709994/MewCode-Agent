@@ -52,7 +52,7 @@ public class PlanApprovalDialog {
     private static final String[] OPTIONS = {
             "Yes, enter YOLO mode (auto-approve all)",
             "Yes, manually approve edits",
-            "Tell MewCode what to change",
+            "Request changes to the plan",
     };
 
     // ── Result types ────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ public class PlanApprovalDialog {
 
         // Header
         sb.append(HEADER_STYLE.render(
-                " MewCode has written up a plan and is ready to execute. Would you like to proceed?"));
+                " The plan is ready. Choose how to proceed."));
         sb.append("\n\n");
 
         // Options list

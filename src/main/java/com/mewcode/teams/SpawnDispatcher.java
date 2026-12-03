@@ -69,14 +69,14 @@ public final class SpawnDispatcher {
 
     /**
      * Builds the shell command for a worker process.
-     * Format: cd '<workdir>' && '<mewcode>' --teammate --team-name <t> --agent-name <n>
+     * Format: cd '<workdir>' && '<launcher>' --teammate --team-name <t> --agent-name <n>
      */
     public static String buildTeammateCLI(String teamName, String memberName, String workdir) {
         String wd = workdir != null ? workdir : System.getProperty("user.dir");
         // Find mewcode executable (assume it's the current JAR or on PATH)
-        String mewcode = ProcessHandle.current().info().command().orElse("mewcode");
+        String launcher = ProcessHandle.current().info().command().orElse(com.mewcode.MewCode.COMMAND);
         return "cd %s && %s --teammate --team-name %s --agent-name %s".formatted(
-                shellQuote(wd), shellQuote(mewcode), shellQuote(teamName), shellQuote(memberName));
+                shellQuote(wd), shellQuote(launcher), shellQuote(teamName), shellQuote(memberName));
     }
 
     static String shellQuote(String s) {

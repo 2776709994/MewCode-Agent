@@ -5,6 +5,9 @@
 
 package com.mewcode.config;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 
 public class ProviderConfig {
@@ -20,6 +23,8 @@ public class ProviderConfig {
     private String baseUrl;
     private String model;
     private String apiKey;
+    private String apiKeyEnv;
+    private String apiKeyFile;
     private boolean thinking;
 
     private int contextWindow;
@@ -49,6 +54,12 @@ public class ProviderConfig {
 
     public String getApiKey() { return apiKey; }
     public void setApiKey(String apiKey) { this.apiKey = apiKey; }
+
+    public String getApiKeyEnv() { return apiKeyEnv; }
+    public void setApiKeyEnv(String apiKeyEnv) { this.apiKeyEnv = apiKeyEnv; }
+
+    public String getApiKeyFile() { return apiKeyFile; }
+    public void setApiKeyFile(String apiKeyFile) { this.apiKeyFile = apiKeyFile; }
 
     public boolean isThinking() { return thinking; }
     public void setThinking(boolean thinking) { this.thinking = thinking; }
@@ -120,10 +131,25 @@ public class ProviderConfig {
     }
 
     public String resolvedApiKey() {
-        if (apiKey != null && !apiKey.isEmpty()) return apiKey;
-        String envVar = ENV_KEY_MAP.get(protocol);
+        if (apiKey != null && !apiKey.isBlank()) return apiKey.strip();
+        if (apiKeyEnv != null && !apiKeyEnv.isBlank()) {
+            String value = System.getenv(apiKeyEnv);
+            return value == null ? "" : value.strip();
+        }
+        if (apiKeyFile != null && !apiKeyFile.isBlank()) {
+            try {
+                Path file = apiKeyFile.startsWith("~/")
+                        ? Path.of(System.getProperty("user.home"), apiKeyFile.substring(2))
+                        : Path.of(apiKeyFile);
+                if (!Files.isRegularFile(file) || Files.size(file) > 4096) return "";
+                return Files.readString(file).strip();
+            } catch (IOException | java.nio.file.InvalidPathException e) {
+                return "";
+            }
+        }
+        String envVar = protocol == null ? null : ENV_KEY_MAP.get(protocol);
         if (envVar == null) return "";
         String val = System.getenv(envVar);
-        return val != null ? val : "";
+        return val == null ? "" : val.strip();
     }
 }

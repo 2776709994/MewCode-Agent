@@ -84,7 +84,7 @@ public class OpenAiCompatClient implements LlmClient {
                 Thread.currentThread().interrupt();
             } catch (Exception e) {
                 try {
-                    queue.put(new StreamEvent.Error(classifyError(e).getMessage()));
+                    queue.put(new StreamEvent.Error(classifyError(e).getMessage().replace(apiKey, "[redacted]")));
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                 }
@@ -115,7 +115,7 @@ public class OpenAiCompatClient implements LlmClient {
         if (statusCode != 200) {
             String errBody;
             try (var is = response.body()) {
-                errBody = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+                errBody = new String(is.readNBytes(4096), StandardCharsets.UTF_8);
             }
             throw new IOException("HTTP " + statusCode + ": " + errBody);
         }
@@ -398,12 +398,10 @@ public class OpenAiCompatClient implements LlmClient {
                 || lower.contains("too many tokens") || msg.startsWith("HTTP 413")) {
             return new LlmException.ContextTooLongException("Context too long: " + msg);
         }
-        if (e instanceof IOException) {
-            return new LlmException.NetworkException("Network error: " + msg, e);
-        }
         if (msg.startsWith("HTTP 4") || msg.startsWith("HTTP 5")) {
             return new LlmException("API error: " + msg, e);
         }
+        if (e instanceof IOException) return new LlmException.NetworkException("Network error: " + msg, e);
         return new LlmException("Unexpected error: " + msg, e);
     }
 }

@@ -12,6 +12,9 @@ import org.yaml.snakeyaml.introspector.Property;
 import org.yaml.snakeyaml.introspector.PropertyUtils;
 
 import java.io.IOException;
+import java.net.URI;
+import java.util.HashSet;
+import java.util.Locale;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -74,8 +77,12 @@ public class ConfigLoader {
         AppConfig cfg;
         try {
             cfg = yaml.load(content);
-        } catch (Exception e) {
-            throw new ConfigException("Failed to parse config " + configPath + ": " + e.getMessage());
+        } catch (org.yaml.snakeyaml.error.MarkedYAMLException e) {
+            var mark = e.getProblemMark();
+            String location = mark == null ? "" : " at line " + (mark.getLine() + 1);
+            throw new ConfigException("Failed to parse config " + configPath + location);
+        } catch (RuntimeException e) {
+            throw new ConfigException("Failed to parse config " + configPath);
         }
         if (cfg == null) cfg = new AppConfig();
         return cfg;
@@ -123,6 +130,7 @@ public class ConfigLoader {
         if (cfg.getProviders() == null || cfg.getProviders().isEmpty()) {
             throw new ConfigException("At least one LLM provider is required");
         }
+        var names = new HashSet<String>();
         for (int i = 0; i < cfg.getProviders().size(); i++) {
             var p = cfg.getProviders().get(i);
             if (p == null) throw new ConfigException("Provider #" + (i + 1) + " is empty");
@@ -145,6 +153,27 @@ public class ConfigLoader {
                                 .formatted(i + 1, p.getProtocol())
                 );
             }
+            if (!names.add(p.getName().toLowerCase(Locale.ROOT))) {
+                throw new ConfigException("Duplicate provider name: " + p.getName());
+            }
+            int credentials = (isBlank(p.getApiKey()) ? 0 : 1) + (isBlank(p.getApiKeyEnv()) ? 0 : 1)
+                    + (isBlank(p.getApiKeyFile()) ? 0 : 1);
+            if (credentials > 1) throw new ConfigException("Choose one credential source for " + p.getName());
+            if (!validBaseUrl(p.getBaseUrl())) {
+                throw new ConfigException("Provider " + p.getName() + " must use an HTTP(S) base URL without user info, query or fragment");
+            }
+
+        }
+    }
+
+    private static boolean validBaseUrl(String value) {
+        try {
+            URI uri = URI.create(value);
+            return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null && uri.getUserInfo() == null
+                    && uri.getQuery() == null && uri.getFragment() == null;
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 
