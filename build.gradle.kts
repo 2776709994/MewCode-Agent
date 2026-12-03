@@ -14,7 +14,7 @@ java {
 
 application {
     mainClass = "com.mewcode.MewCode"
-    applicationName = "slate-relay"
+    applicationName = project.name
 }
 
 repositories {
@@ -58,7 +58,7 @@ tasks.test {
 }
 
 tasks.shadowJar {
-    archiveBaseName = "slate-relay"
+    archiveBaseName = project.name
     archiveClassifier = ""
     archiveVersion = ""
     mergeServiceFiles()
@@ -67,10 +67,10 @@ tasks.shadowJar {
 tasks.distZip { dependsOn(tasks.shadowJar) }
 tasks.distTar { dependsOn(tasks.shadowJar) }
 tasks.startScripts {
-    outputDir = layout.buildDirectory.dir("launchers/slate-relay").get().asFile
+    outputDir = layout.buildDirectory.dir("launchers/application").get().asFile
     dependsOn(tasks.shadowJar)
 }
 tasks.named<org.gradle.jvm.application.tasks.CreateStartScripts>("startShadowScripts") {
-    outputDir = layout.buildDirectory.dir("launchers/slate-relay-shadow").get().asFile
+    outputDir = layout.buildDirectory.dir("launchers/shadow").get().asFile
     dependsOn(tasks.jar)
 }

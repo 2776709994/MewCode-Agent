@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
 final class Cli {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String HELP = """
-            Slate Relay · Terminal coding agent
+            %s · Terminal coding agent
 
               [--config FILE] [--provider NAME]
               doctor [--probe] [--config FILE] [--provider NAME]
@@ -38,7 +38,7 @@ final class Cli {
 
             doctor validates configuration locally. --probe sends a short test request.
             exec reads the current workspace. --allow-edits enables file edits.
-            """;
+            """.formatted(MewCode.NAME);
 
     private record Options(String command, String config, String provider, String resume,
                            boolean edits, boolean json, boolean probe, int timeout, String prompt) {}
@@ -230,7 +230,8 @@ final class Cli {
 
     private static Options parse(String[] args) {
         String command = "interactive";
-        String config = System.getenv("SLATE_RELAY_CONFIG");
+        String config = System.getenv("SAMAEL_CODE_CONFIG");
+        if (config == null || config.isBlank()) config = System.getenv("SLATE_RELAY_CONFIG");
         if (config == null || config.isBlank()) config = System.getenv("MEWCODE_CONFIG");
         String provider = null;
         String resume = null;

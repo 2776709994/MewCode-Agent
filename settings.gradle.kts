@@ -1,1 +1,1 @@
-rootProject.name = "slate-relay"
+rootProject.name = "samael-code"

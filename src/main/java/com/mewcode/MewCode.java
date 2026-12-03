@@ -16,8 +16,8 @@ import sun.misc.Signal;
 
 public class MewCode {
 
-    public static final String NAME = "Slate Relay";
-    public static final String COMMAND = "slate-relay";
+    public static final String NAME = "Samael Code";
+    public static final String COMMAND = "samael-code";
     public static final String VERSION = "0.2.0";
 
     public static void main(String[] args) {

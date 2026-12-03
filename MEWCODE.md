@@ -1,3 +1,3 @@
 # 项目说明
 
-Slate Relay 的项目约定见 [SLATE_RELAY.md](SLATE_RELAY.md)。
+Samael Code 的项目约定见 [SAMAEL_CODE.md](SAMAEL_CODE.md)。
